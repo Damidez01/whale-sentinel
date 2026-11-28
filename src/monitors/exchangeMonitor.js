@@ -9,7 +9,7 @@ const { sendAlert, isBlocked } = require('../alerts/telegram');
 const logger = require('../utils/logger');
 let ethereum, started = false;
 
-function makeRpc(urls) {
+function makeRpc(urls, expectedChain = '0x1') {
   const providers = [...new Set(urls.filter(Boolean).map(value => value.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:').replace('/ws/v3/', '/v3/')))];
   const cooldown = new Map(), verified = new Set(), failures = new Map();
   function describe(err) {
@@ -60,7 +60,7 @@ function makeRpc(urls) {
       let activeMethod = 'eth_chainId';
       try {
         if (!verified.has(url)) {
-          if (await request(url, 'eth_chainId', []) !== '0x1') throw Error('Wrong Ethereum chain');
+          if (await request(url, 'eth_chainId', []) !== expectedChain) throw Error('Wrong Ethereum chain');
           verified.add(url);
         }
         activeMethod = method;

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('fs'),vm=require('vm'),path=require('path');
 function fixture() {
   const windows=new Map(),kv=new Map(),sent=[];let now=100000000;
-  const store={
+  const store={eventNow:()=>now,
     getKey:k=>kv.get(k),setKey:(k,v)=>kv.set(k,v),
     windowAdd(k,v,seconds) {const a=(windows.get(k)||[]).filter(x=>now-x.at<seconds*1000);a.push({at:now,v});windows.set(k,a);return a.length;},
     windowGet(k,seconds) {const a=(windows.get(k)||[]).filter(x=>now-x.at<seconds*1000);windows.set(k,a);return a.map(x=>x.v);},

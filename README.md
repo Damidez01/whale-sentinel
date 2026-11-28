@@ -35,8 +35,8 @@ routes retain their original-source/hot-wallet grouping. Primary and additional
 accumulation share milestones. These remain separate Telegram updates, not edits
 to an earlier message. THORChain and Hyperunit keep their existing doubling rules.
 Exchange milestones persist atomically with their scan state. General EVM and
-Tornado milestones use the existing KV store, checkpointed every 30 seconds;
-an abrupt crash can lose the latest checkpoint interval.
+Tornado windows, milestones and event deduplication are checkpointed atomically
+after successful events. Block cursors advance only after a complete block.
 
 ## NEAR Intents WBTC outflows
 
@@ -161,7 +161,7 @@ src/
     telegram.js            # message builder + sender
   utils/
     prices.js              # CoinGecko price cache
-    store.js               # in-memory sliding windows
+    store.js               # persistent event-time sliding windows
     logger.js              # file + console logging
 data/
   flagged.json             # persisted flagged wallets (auto-created)
@@ -214,3 +214,35 @@ DAI wallet. The replay assumes DAI=$1 (not a verified historical production quot
 and produces one $250,000 fan-out at the third sweep on November 23, 2026,
 06:50:11 UTC, before live confirmation/polling delay. Refresh with
 `node scripts/capture-near-dai.js`.
+
+
+## Monitor recovery and transaction validity
+
+Chainflip vault alerts are owned by the dedicated Etherscan poller; the duplicate
+EVM alert path and its queued messages are removed. Both explorer streams are
+fully paginated before processing. The recent freshness window is rescanned to
+catch late indexing. Internal payouts use hash + trace ID, with separate direction
+counters. Existing thresholds, single/burst rules and message bodies are retained.
+
+General EVM pattern candidates require a successful, matching transaction receipt.
+Missing receipts/prices retain the block for retry; failed transactions do not
+count. Receipts are fetched only for threshold candidates or watched Tornado
+activity. Primary/fallback RPC calls verify the correct chain, including Base/ARB.
+
+EVM and Tornado pool deposit feeds recover from persisted block cursors in ordered
+batches. Windows use original block timestamps. Each successfully processed event
+checkpoints its windows/deduplication; a later event failure cannot erase it. The
+block cursor advances only after all events succeed. Missing logs/blocks retain
+progress. Recovery is bounded by ALERT_MAX_AGE_MIN (30 minutes by default), not an
+unlimited historical replay. A new installation without a cursor starts at the
+head. The first upgrade cannot restore windows that older versions never saved.
+
+Persistence requires the mounted /data directory (or explicit STORE_PATH). Legacy
+flat store.json files remain readable; malformed persisted state fails at startup
+rather than silently resetting. Atomic writes replace the old direct overwrite.
+A detected block-hash/ancestry mismatch pauses that scanner for inspection.
+
+Tornado pool recovery queries logs in bounded ranges, wakes on live deposit logs,
+and polls every minute as a fallback. EVM recovery also retries every 15 seconds.
+Receipt verification/recovery add provider requests; no internal tracing is added.
+The separate Tornado deployment watchlist/scoring has not been redesigned here.

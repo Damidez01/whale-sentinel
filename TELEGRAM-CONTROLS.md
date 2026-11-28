@@ -47,7 +47,7 @@ The new rule requires **strictly more than $50,000 per transfer**, five transfer
 
 The original rule starts at three transfers and updates at 10, 20, 30, etc. Primary and additional rules share milestone suppression per receiver and chain, so they do not duplicate initial alerts or reached milestones. Both counters continue updating. One hour without qualifying activity resets the sequence.
 
-Counts use the original bot's processing-time windows and in-memory storage. They reset on process restart; this update does not add historical backfill or change transaction verification. Thresholds alone do not establish stolen origin.
+Counts use block-time windows persisted with event deduplication. Recent block gaps are recovered within the freshness limit, and general EVM candidates require successful receipts. Thresholds alone do not establish stolen origin.
 
 ## Delivery retries
 

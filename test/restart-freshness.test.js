@@ -158,7 +158,7 @@ function chainflip({ saved = 0, failFloor = false } = {}) {
 test('Chainflip fresh installs and old saved cursors start at recent block; floor failure prevents historical scanning', async () => {
   for (const saved of [0, 10, 2000]) {
     const f = chainflip({ saved }); await f.poll();
-    assert.ok(f.queries.filter(q => q.module === 'account').every(q => q.startblock === Math.max(1000, saved + 1)));
+    assert.ok(f.queries.filter(q => q.module === 'account').every(q => q.startblock === 1000));
   }
   const failed = chainflip({ saved: 10, failFloor: true }); await failed.poll();
   assert.equal(failed.queries.length, 1); assert.equal(failed.kv.get('cf:lastBlock'), '10');
@@ -166,7 +166,7 @@ test('Chainflip fresh installs and old saved cursors start at recent block; floo
 
 test('Chainflip historical transfers cannot log alerts or build a processing-time burst; fresh transfers still alert', async () => {
   const f = chainflip();
-  const tx = { from: '0xf5e10380213880111522dd0efd3dbb45b9f62bcc', to: A, value: '200000000000000000000', blockNumber: '1000' };
+  const tx = { from: '0xf5e10380213880111522dd0efd3dbb45b9f62bcc', to: A, value: '200000000000000000000', blockNumber: '1000', traceId: '0' };
   for (let i = 0; i < 4; i++) await f.processTx({ ...tx, hash: 'old' + i, timeStamp: Math.floor(OLD / 1000) });
   assert.equal(f.alerts.length, 0); assert.deepEqual(f.counts(), { prices: 0, bursts: 0 });
   await f.processTx({ ...tx, hash: 'new', timeStamp: Math.floor(NOW / 1000) });

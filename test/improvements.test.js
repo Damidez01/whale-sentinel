@@ -97,6 +97,7 @@ test('corrupt persisted state fails instead of erasing exclusions and pending al
 function engine() {
   let now = 10000000; const windows = new Map(), kv = new Map(), alerts = [], flagged = [];
   const store = {
+    eventNow:()=>now,
     windowGet: (k, seconds) => (windows.get(k) || []).filter(x => now - x.at < seconds * 1000).map(x => x.value),
     windowAdd(k, value, seconds) { const rows = (windows.get(k) || []).filter(x => now - x.at < seconds * 1000); rows.push({ value, at: now }); windows.set(k, rows); return rows.length; },
     getKey: k => kv.get(k)?.until > now ? kv.get(k).value : null,

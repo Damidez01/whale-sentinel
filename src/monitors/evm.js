@@ -1,6 +1,6 @@
 const WebSocket = require('ws');
-const { windowAdd, windowGet, setKey, getKey } = require('../utils/store');
-const notifyProgress = require('../utils/alertProgress').makeProgress({ getKey, setKey });
+const { windowAdd, windowGet, setKey, getKey, eventNow, runEvent } = require('../utils/store');
+const notifyProgress = require('../utils/alertProgress').makeProgress({ getKey, setKey, now:eventNow });
 const { flag, flagHop, isFlagged, shortAddr } = require('../intelligence/flagged');
 const { sendAlert, isBlocked } = require('../alerts/telegram');
 const { extraAccumulation } = require('./accumulationExtra');
@@ -18,7 +18,7 @@ const ACCUM_COUNT       = Number(process.env.ACCUM_COUNT               || 3);
 const ACCUM_WIN_MIN     = Number(process.env.ACCUM_WIN_MIN             || 15);
 const checkAdditionalAccumulation = extraAccumulation({ windowAdd, windowGet, getKey, setKey, sendAlert, fmtUSD, shortAddr,
   min: Number(process.env.ACCUM_EXTRA_MIN_USD || 50000), count: Number(process.env.ACCUM_EXTRA_COUNT || 5),
-  minutes: Number(process.env.ACCUM_EXTRA_WIN_MIN || 30), primaryMinutes: ACCUM_WIN_MIN });
+  minutes: Number(process.env.ACCUM_EXTRA_WIN_MIN || 30), primaryMinutes: ACCUM_WIN_MIN, now:eventNow });
 const CHAINFLIP_MIN_USD = Number(process.env.CHAINFLIP_MIN_USD         || 500_000);
 const FANOUT_LEG_USD    = Number(process.env.FANOUT_LEG_USD            || 10_000);
 const FANOUT_MIN_LEGS   = Number(process.env.FANOUT_MIN_LEGS           || 3);
@@ -329,66 +329,6 @@ async function checkDirectTCDeposit(tx, usdValue, chain) {
   // direct calls. Keep intelligence flagging without sending a duplicate.
 }
 
-// ── Rule 2: Chainflip vault large inflow/outflow ─────────────
-async function checkChainflip(tx, usdValue, chain) {
-  if (chain !== 'ETH') return;
-  if (usdValue < CHAINFLIP_MIN_USD) return;
-
-  const to   = tx.to?.toLowerCase();
-  const from = tx.from?.toLowerCase();
-
-  const isDeposit  = to   === CHAINFLIP_VAULT;
-  const isWithdraw = from === CHAINFLIP_VAULT;
-  if (!isDeposit && !isWithdraw) return;
-
-  const direction = isDeposit ? '📥 Into Chainflip' : '📤 Out of Chainflip';
-  const wallet    = isDeposit ? tx.from : tx.to;
-
-  const burstKey   = `cf:burst:${wallet?.toLowerCase()}`;
-  const burstCount = windowAdd(burstKey, usdValue, 15 * 60);
-
-  if (burstCount >= 3) {
-    const all      = windowGet(burstKey, 15 * 60);
-    const totalUSD = all.reduce((s, v) => s + Number(v), 0);
-
-    sendAlert({
-      chain,
-      title: '🚨 CRITICAL — Chainflip Burst Activity',
-      alertId: `evm:cf:burst:${wallet}:${burstCount}`,
-      txHash: tx.hash,
-      wallet,
-      walletLink: true,
-      body: [
-        `Direction: ${direction}`,
-        `Wallet: \`${shortAddr(wallet)}\``,
-        ``,
-        `*${burstCount} transactions in 15 min*`,
-        `Total: *${fmtUSD(totalUSD)}*`,
-        `Latest: ${fmtUSD(usdValue)}`,
-        ``,
-        `🔗 [Chainflip Explorer](https://scan.chainflip.io)`,
-      ].join('\n'),
-    });
-    return;
-  }
-
-  sendAlert({
-    chain,
-    title: `🟠 HIGH — Chainflip Vault ${isDeposit ? 'Deposit' : 'Withdrawal'}`,
-    alertId: `evm:cf:single:${tx.hash}`,
-    txHash: tx.hash,
-    wallet,
-    walletLink: true,
-    body: [
-      `Direction: ${direction}`,
-      `Wallet: \`${shortAddr(wallet)}\``,
-      `Amount: *${fmtUSD(usdValue)}*`,
-      ``,
-      `🔗 [Chainflip Explorer](https://scan.chainflip.io)`,
-    ].join('\n'),
-  });
-}
-
 // ── Rule 3: Rapid accumulation ───────────────────────────────
 async function checkRapidAccumulation(tx, usdValue, chain) {
   if (usdValue < ACCUM_MIN_USD) return;
@@ -406,6 +346,7 @@ async function checkRapidAccumulation(tx, usdValue, chain) {
     const totalUSD = all.reduce((s, v) => s + Number(v), 0);
 
     sendAlert({
+    eventAt: eventNow(),
       chain,
       title: count === ACCUM_COUNT ? '🚨 CRITICAL — Rapid Fund Accumulation' : '🚨 CRITICAL — Accumulation Escalating',
       alertId: `evm:accum:${chain}:${tx.to}:${tx.hash}`,
@@ -429,6 +370,7 @@ async function checkRapidAccumulation(tx, usdValue, chain) {
     const totalUSD = all.reduce((s, v) => s + Number(v), 0);
 
     sendAlert({
+    eventAt: eventNow(),
       chain,
       title: '🚨 CRITICAL — Accumulation Escalating',
       alertId: `evm:accum:escalate:${chain}:${tx.to}:${count}:${tx.hash}`,
@@ -468,6 +410,7 @@ async function checkStructuring(tx, usdValue, chain) {
     const totalUSD = all.reduce((s, v) => s + Number(v), 0);
 
     sendAlert({
+    eventAt: eventNow(),
       chain,
       title: '🟠 HIGH — Structuring Pattern Detected',
       alertId: `evm:struct:${chain}:${tx.from}`,
@@ -498,6 +441,7 @@ async function checkFlaggedWallet(tx, usdValue, chain) {
   if (!bridge) return;
 
   sendAlert({
+    eventAt: eventNow(),
     chain,
     title: '🚨 CRITICAL — Flagged Wallet Bridge Exit',
     alertId: `evm:bridge:${tx.hash}`,
@@ -573,6 +517,7 @@ function checkFanOut(tx, usdValue, chain) {
     : '🚨 CRITICAL — Fund Distribution Pattern';
 
   sendAlert({
+    eventAt: eventNow(),
     chain,
     title,
     alertId: `evm:fanout:${chain}:${fromLower}:${uniqueDests}:${tx.hash}`,
@@ -595,11 +540,26 @@ function checkFanOut(tx, usdValue, chain) {
 
 // ── Main tx handler ──────────────────────────────────────────
 
-async function handleTx(tx, chain, httpUrl, deployWatchOnly = false) {
+async function handleTx(tx, chain, httpUrl, deployWatchOnly = false, receiptRpc) {
   try {
     // Global dedup
-    const dedupKey = `tx:${tx.hash}`;
+    const dedupKey = `tx:${chain}:${tx.hash}`;
     if (getKey(dedupKey)) return;
+
+
+    const watched = require('./tornadoDeploy').getWatchedWithdrawals().has(tx.from?.toLowerCase());
+    let usdValue = 0, verifiedReceipt;
+    if (!deployWatchOnly && BigInt(tx.value || '0x0') > 0n) {
+      usdValue = await toUSD(BigInt(tx.value), 'ETH', 18);
+      if (!(usdValue > 0)) throw Error('ETH price unavailable');
+    }
+    if (watched || usdValue >= 10000) {
+      const receipt = await fetchReceipt(tx.hash, httpUrl, receiptRpc);
+      if (!receipt || receipt.transactionHash?.toLowerCase() !== tx.hash.toLowerCase() ||
+          receipt.blockHash !== tx.blockHash || !['0x0','0x1'].includes(receipt.status)) throw Error('Transaction receipt unavailable or mismatched');
+      verifiedReceipt=receipt;
+      if (receipt.status !== '0x1') { setKey(dedupKey, '1', 3600); return; }
+    }
     setKey(dedupKey, '1', 3600);
 
     // ── TC deploy check — runs on ETH, BASE, ARB ─────────────
@@ -609,7 +569,7 @@ async function handleTx(tx, chain, httpUrl, deployWatchOnly = false) {
       const { getWatchedWithdrawals } = require('./tornadoDeploy');
       const fromLower = tx.from?.toLowerCase();
       if (fromLower && getWatchedWithdrawals().has(fromLower)) {
-        const receipt = await fetchReceipt(tx.hash, httpUrl);
+        const receipt = verifiedReceipt || await fetchReceipt(tx.hash, httpUrl, receiptRpc);
         if (receipt) await checkDeployment(tx, receipt, chain);
       }
     }
@@ -631,14 +591,12 @@ async function handleTx(tx, chain, httpUrl, deployWatchOnly = false) {
 
     if (!tx.value || tx.value === '0x0') return;
 
-    const usdValue = await toUSD(BigInt(tx.value), 'ETH', 18);
     if (!usdValue || usdValue < 10_000) return;
 
     checkFanOut(tx, usdValue, chain);
 
     await Promise.all([
       checkDirectTCDeposit(tx, usdValue, chain),
-      checkChainflip(tx, usdValue, chain),
       checkAccumulationRules(tx, usdValue, chain),
       checkStructuring(tx, usdValue, chain),
       checkFlaggedWallet(tx, usdValue, chain),
@@ -646,6 +604,7 @@ async function handleTx(tx, chain, httpUrl, deployWatchOnly = false) {
 
   } catch (err) {
     logger.error(`[EVM:${chain}] handleTx error`, { error: err.message });
+    throw err;
   }
 }
 
@@ -662,32 +621,9 @@ function getHttpUrl(wssUrl) {
     .replace('/ws/v3/', '/v3/');
 }
 
-async function fetchBlock(blockHash, httpUrl, chain) {
-  try {
-    const axios = require('axios');
-    const { data } = await axios.post(httpUrl, {
-      jsonrpc: '2.0', id: 1,
-      method: 'eth_getBlockByHash',
-      params: [blockHash, true],
-    }, { timeout: 10_000 });
-    if (data?.result && httpUrl && data.result.number) {
-      // Reuse already-downloaded Ethereum blocks for the dedicated watchlist.
-      // L2 deploy-only blocks are excluded.
-      if (chain === 'ETH') {
-        try { require('./exchangeMonitor').observeEthereumBlock(data.result); }
-        catch { logger.warn('[Exchange:ETH] Could not cache block; original monitoring continues'); }
-        try { require('./nearIntents').observeNearBlock(data.result); }
-        catch { logger.warn('[NEAR] Could not cache Ethereum block'); }
-      }
-    }
-    return data?.result?.transactions || [];
-  } catch {
-    return [];
-  }
-}
-
-// Only called when tx.from is in watchedWithdrawals — very rare, near-zero CU cost
-async function fetchReceipt(hash, httpUrl) {
+// Fetch only for qualifying transfers or watched Tornado deployment/hop activity.
+async function fetchReceipt(hash, httpUrl, rpc) {
+  if(rpc)return rpc('eth_getTransactionReceipt',[hash]);
   try {
     const axios = require('axios');
     const { data } = await axios.post(httpUrl, {
@@ -714,6 +650,29 @@ function connectChain(primaryUrl, chain, deployWatchOnly = false, fallbackUrl = 
     return usingFallback && fallbackUrl ? fallbackUrl : primaryUrl;
   }
 
+  const rpc = require('./exchangeMonitor').makeRpc([primaryUrl,fallbackUrl],{ETH:'0x1',BASE:'0x2105',ARB:'0xa4b1'}[chain]);
+  const recovery = new (require('./recentBlocks').RecentBlocks)({rpc,getKey,setKey,runEvent,key:'evm:cursor:'+chain,
+    maxAgeMs:require('../utils/freshness').MAX_AGE_MS,
+    processBlock:async block=>{
+      if(chain==='ETH'){
+        require('./exchangeMonitor').observeEthereumBlock(block);
+        require('./nearIntents').observeNearBlock(block);
+      }
+      for(const tx of block.transactions){
+        if(!tx?.from||!tx.hash||getKey(`tx:${chain}:${tx.hash}`))continue;
+        const watched=require('./tornadoDeploy').getWatchedWithdrawals().has(tx.from.toLowerCase());
+        if(chain==='ETH'&&tx.to)confirmTokenContract(tx.to.toLowerCase());
+        if(!watched){
+          if(deployWatchOnly||BigInt(tx.value||'0x0')===0n)continue;
+          const usd=await toUSD(BigInt(tx.value),'ETH',18);
+          if(!(usd>0))throw Error('ETH price unavailable');
+          if(usd<10000)continue;
+        }
+        await runEvent(Number(BigInt(block.timestamp))*1000,()=>handleTx(tx,chain,getHttpUrl(currentUrl()),deployWatchOnly,rpc));
+      }
+    }});
+  const recover=()=>recovery.poll().catch(()=>logger.warn(`[EVM:${chain}] Scan deferred; saved block retained for retry`));
+  setInterval(recover,15000);
   function connect() {
     const url      = currentUrl();
     const label    = isAlchemy(url) ? 'Alchemy' : 'RPC';
@@ -728,6 +687,7 @@ function connectChain(primaryUrl, chain, deployWatchOnly = false, fallbackUrl = 
       failCount      = 0;
       lastMessageAt  = Date.now();
       logger.info(`[EVM:${chain}] Connected ✓`);
+      void recover();
 
       ws.send(JSON.stringify({
         jsonrpc: '2.0', id: 1,
@@ -741,14 +701,7 @@ function connectChain(primaryUrl, chain, deployWatchOnly = false, fallbackUrl = 
       try {
         const msg = JSON.parse(raw);
         if (!msg.params?.result?.hash) return;
-        const blockHash = msg.params.result.hash;
-        const httpUrl   = getHttpUrl(currentUrl());
-
-        fetchBlock(blockHash, httpUrl, chain).then(txs => {
-          for (const tx of txs) {
-            if (tx && tx.from && tx.hash) handleTx(tx, chain, httpUrl, deployWatchOnly);
-          }
-        });
+        void recover();
       } catch {}
     });
 

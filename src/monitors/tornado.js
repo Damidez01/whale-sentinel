@@ -1,9 +1,9 @@
 const WebSocket = require('ws');
-const { windowAdd, windowGet, setKey, getKey } = require('../utils/store');
+const { windowAdd, windowGet, setKey, getKey, eventNow, runEvent } = require('../utils/store');
 const { sendAlert } = require('../alerts/telegram');
 const { getPrice, fmtUSD } = require('../utils/prices');
 const logger = require('../utils/logger');
-const notifyProgress = require('../utils/alertProgress').makeProgress({ getKey, setKey });
+const notifyProgress = require('../utils/alertProgress').makeProgress({ getKey, setKey, now:eventNow });
 
 // ── Pool config ──────────────────────────────────────────────
 const POOLS = {
@@ -49,7 +49,7 @@ async function handleDeposit(log, poolAddr, pool) {
     const minutes = incident ? INCIDENT_WIN_MIN : BURST_WIN_MIN;
     const totalETH = count * pool.size;
     const escalating = incident && count > INCIDENT_COUNT;
-    sendAlert({ chain:'ETH', eventAt:Date.now(), txHash,
+    sendAlert({ chain:'ETH', eventAt:eventNow(), txHash,
       title: incident
         ? `🚨 CRITICAL — TC ${pool.name} ${escalating ? 'Escalating' : 'Incident'}`
         : `🟠 HIGH — TC ${pool.name} Burst`,
@@ -67,6 +67,7 @@ async function handleDeposit(log, poolAddr, pool) {
 
   } catch (err) {
     logger.error('[TC] handleDeposit error', { error: err.message });
+    throw err;
   }
 }
 
@@ -94,6 +95,26 @@ function startTornadoMonitor() {
     return usingFallback && fallbackUrl ? fallbackUrl : wssUrl;
   }
 
+  const rpc=require('./exchangeMonitor').makeRpc([wssUrl,fallbackUrl]);
+  let recoveredLogs=[];
+  const recovery=new (require('./recentBlocks').RecentBlocks)({rpc,getKey,setKey,runEvent,key:'tc:cursor',
+    maxAgeMs:require('../utils/freshness').MAX_AGE_MS,
+    fullBlocks:false,
+    prepareRange:async(start,end)=>{
+      if(start>end){recoveredLogs=[];return;}
+      recoveredLogs=await rpc('eth_getLogs',[{fromBlock:'0x'+start.toString(16),toBlock:'0x'+end.toString(16),address:poolAddresses,topics:[DEPOSIT_TOPIC]}]);
+      if(!Array.isArray(recoveredLogs))throw Error('Tornado logs unavailable');
+    },
+    processBlock:async block=>{
+      const logs=recoveredLogs.filter(log=>log.blockNumber===block.number);
+      for(const log of logs.sort((a,b)=>Number(BigInt(a.logIndex))-Number(BigInt(b.logIndex)))){
+        const address=log.address?.toLowerCase();
+        if(log.removed||log.blockHash!==block.hash||!POOLS[address]||log.topics?.[0]!==DEPOSIT_TOPIC)throw Error('Tornado log mismatch');
+        await runEvent(Number(BigInt(block.timestamp))*1000,()=>handleDeposit(log,address,POOLS[address]));
+      }
+    }});
+  const recover=()=>recovery.poll().catch(()=>logger.warn('[TC] Scan deferred; saved block retained for retry'));
+  setInterval(recover,60000);
   function connect() {
     const url     = currentUrl();
     const fallTag = usingFallback ? ' [FALLBACK]' : '';
@@ -104,6 +125,7 @@ function startTornadoMonitor() {
       reconnectDelay = 2000;
       failCount      = 0;
       logger.info('[TC] Connected ✓ — Watching 100 ETH + 10 ETH pools');
+      void recover();
 
       ws.send(JSON.stringify({
         jsonrpc: '2.0',
@@ -124,7 +146,7 @@ function startTornadoMonitor() {
         const poolAddr = log.address?.toLowerCase();
         const pool     = POOLS[poolAddr];
         if (!pool) return;
-        handleDeposit(log, poolAddr, pool);
+        void recover();
       } catch {}
     });
 
