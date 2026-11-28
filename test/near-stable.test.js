@@ -56,7 +56,7 @@ test('real DAI wallet replay verifies three deposit routes and emits one 250k fa
  for(const sweep of sweeps)e.commit(await e.enrich([sweep],rpc));
  assert.equal(e.store.data.pending.length,1);
  const alert=e.store.data.pending[0];assert.equal(alert.wallet,'0x6df636e6b70e210de1bbd12a8f45d1876a1a0f2f');
- assert.match(alert.body,/Deposits: 3/);assert.match(alert.body,/250,000/);
+ assert.match(alert.body,/3 unique deposit addresses/);assert.match(alert.body,/250,000/);
  assert.match(alert.title,/Distribution/);assert.equal(alert.eventAt,Date.parse('2026-11-23T06:50:11Z'));
  e.commit(await e.enrich(sweeps,rpc));assert.equal(e.store.data.pending.length,1);
 });
@@ -77,7 +77,7 @@ test('rapid count milestones, one-hour reset and receiver separation',t=>{
  const e=fixture(t);e.commit(Array.from({length:10},(_,i)=>ev('n'+i)));
  // Initial three, value doubling at six, and count milestone ten.
  assert.equal(e.store.data.pending.length,3);
- assert.match(e.store.data.pending.at(-1).body,/Receipts: 10/);
+ assert.match(e.store.data.pending.at(-1).body,/10 incoming transactions/);
  e.commit([ev('b1',{to:B}),ev('b2',{to:B})]);assert.equal(e.store.data.pending.length,3);
  e.now=()=>NOW+3700000;
  e.commit([0,1,2].map(i=>ev('reset'+i,{at:NOW+3600000+i*1000})));

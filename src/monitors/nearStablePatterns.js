@@ -76,13 +76,15 @@ class NearStablePatterns {
         const update=progress(s.notified[key],count,initial,Math.max(g.eventAt,s.notified[key]?.at||0),3600000,total);
         s.notified[key]=update.state;if(!update.notify)continue;
         const destinations=[...new Set(rows.map(r=>r.destination).filter(Boolean))];
-        s.pending.push({alertId:'near-stable:'+g.id,eventAt:g.eventAt,chain:'ETH',wallet:g.wallet,walletLink:true,txHash:g.hash,
+        s.pending.push({alertId:'near-stable:'+g.id,eventAt:g.eventAt,chain:'ETH',wallet:g.wallet,walletLink:true,txHash:g.hash,hideSent:true,
           countedWallets:[HOT,g.wallet,...destinations],
           title:rapid?'🚨 CRITICAL — NEAR Intents Rapid Fund Accumulation':'🚨 CRITICAL — NEAR Intents Fund Distribution Pattern',
-          body:[`Wallet: \`${g.wallet}\``,
-            `Asset: ${[...new Set(rows.flatMap(r=>r.symbols))].join(', ')}`,
-            `${rapid?'Receipts':'Deposits'}: ${count}`,
-            `Total: $${Math.round(total).toLocaleString('en-US')}`].join('\n')});
+          body:[`${rapid?'Receiving':'Source'} wallet: \`${g.wallet}\``,
+            `Assets: ${[...new Set(rows.flatMap(r=>r.symbols))].join(', ')}`,
+            `${count} ${rapid?'incoming transactions':'unique deposit addresses'} in ${minutes} minutes`,
+            `Each qualifying ${rapid?'receipt':'sweep'}: ≥ $${min.toLocaleString('en-US')}`,
+            `Total: $${Math.round(total).toLocaleString('en-US')}`,
+            ...(rapid?[`From watched NEAR hot wallet: \`${HOT}\``]:[])].join('\n')});
       }
       Object.assign(s.cursors,cursors);Object.assign(s.health,health);
       for(const [key,rows]of Object.entries(s.windows)){s.windows[key]=rows.filter(r=>r.at>now-3600000&&!this.isBlocked(r.wallet)&&!this.isBlocked(r.destination));if(!s.windows[key].length){delete s.windows[key];if(now-(s.notified[key]?.at||0)>=3600000)delete s.notified[key];}}

@@ -88,7 +88,7 @@ function buildMessage(alert) {
   }
 
   if (alert.eventAt) lines.push(`⏱ Event: ${new Date(alert.eventAt).toUTCString()}`);
-  lines.push(`Sent: ${new Date().toUTCString()}`);
+  if (!alert.hideSent) lines.push(`Sent: ${new Date().toUTCString()}`);
   return lines.filter(l => l !== undefined).join('\n');
 }
 
