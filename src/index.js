@@ -53,7 +53,7 @@ async function main() {
   } catch { logger.error('[UNIT] Could not start; inspect Hyperunit configuration and hyperunit-state.json'); }
 
   // EVM chains
-  try { if(startNearIntentsMonitor()) modules.push('NEAR Intents — WBTC hot-wallet outflows'); }
+  try { if(startNearIntentsMonitor()) modules.push('NEAR Intents — WBTC outflows + stablecoin patterns'); }
   catch { logger.error('[NEAR] Could not start; inspect configuration and near-intents-state.json'); }
   startEVMMonitor();
   modules.push('EVM — ETH, Base, Arbitrum');

@@ -1,0 +1,97 @@
+{
+  "source": "Blockscout Ethereum address token-transfer API",
+  "valuation": "Replay assumes DAI=$1; not historical production price",
+  "rows": [
+    {
+      "hash": "0xc6aa03d8818027740fe77138ff4821da49b9eb0222102d105c856450164dd658",
+      "id": "0xc6aa03d8818027740fe77138ff4821da49b9eb0222102d105c856450164dd658:208",
+      "chain": "ETH",
+      "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+      "symbol": "DAI",
+      "from": "0x6dff6b7517472d229e4077971ec24826b51a0f2f",
+      "to": "0x163cafc8a4278b692e44cb0e99a2fbc09620534f",
+      "amount": "500000000000000",
+      "at": 1795416119000,
+      "blockNumber": 26476107,
+      "usd": 0.0005
+    },
+    {
+      "hash": "0x313132b4d1e6f7e37b988a30c19121c4b32b3be030e856947ec3f6302799b8c3",
+      "id": "0x313132b4d1e6f7e37b988a30c19121c4b32b3be030e856947ec3f6302799b8c3:230",
+      "chain": "ETH",
+      "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+      "symbol": "DAI",
+      "from": "0x163cafc8a4278b692e44cb0e99a2fbc09620534f",
+      "to": "0x2cff890f0378a11913b6129b2e97417a2c302680",
+      "amount": "50000000000000000000000",
+      "at": 1795415891000,
+      "blockNumber": 26476088,
+      "usd": 49999.99999999999
+    },
+    {
+      "hash": "0x5c02a225f663f4eb80a880011cd475ebc7936776d148553e0607cc0eb24a91d8",
+      "id": "0x5c02a225f663f4eb80a880011cd475ebc7936776d148553e0607cc0eb24a91d8:610",
+      "chain": "ETH",
+      "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+      "symbol": "DAI",
+      "from": "0x6df636e6b70e210de1bbd12a8f45d1876a1a0f2f",
+      "to": "0x163cafc8a4278b692e44cb0e99a2fbc09620534f",
+      "amount": "50000000000000000000000",
+      "at": 1795415843000,
+      "blockNumber": 26476084,
+      "usd": 49999.99999999999
+    },
+    {
+      "hash": "0x8fb4b6aa9956d04fd4002ad3417e51d46a44fa434d33800bc639952ac4ef91c5",
+      "id": "0x8fb4b6aa9956d04fd4002ad3417e51d46a44fa434d33800bc639952ac4ef91c5:982",
+      "chain": "ETH",
+      "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+      "symbol": "DAI",
+      "from": "0xe6f1a9021ae982139d0ba818068e93cd01872eb3",
+      "to": "0x2cff890f0378a11913b6129b2e97417a2c302680",
+      "amount": "100000000000000000000000",
+      "at": 1795416287000,
+      "blockNumber": 26476121,
+      "usd": 99999.99999999999
+    },
+    {
+      "hash": "0xbd04d248e758ef8638f2ff0dbf986bbf313feaede5d36da8d4b60a7c52a45916",
+      "id": "0xbd04d248e758ef8638f2ff0dbf986bbf313feaede5d36da8d4b60a7c52a45916:1661",
+      "chain": "ETH",
+      "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+      "symbol": "DAI",
+      "from": "0x6df636e6b70e210de1bbd12a8f45d1876a1a0f2f",
+      "to": "0xe6f1a9021ae982139d0ba818068e93cd01872eb3",
+      "amount": "100000000000000000000000",
+      "at": 1795416239000,
+      "blockNumber": 26476117,
+      "usd": 99999.99999999999
+    },
+    {
+      "hash": "0x7f04118c406be94b7d6dca9e25adf68d021a6b4dc6e788c4d009738d35859bdd",
+      "id": "0x7f04118c406be94b7d6dca9e25adf68d021a6b4dc6e788c4d009738d35859bdd:1075",
+      "chain": "ETH",
+      "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+      "symbol": "DAI",
+      "from": "0xd1b55333277c78957caff50bed2d9a66b84c72db",
+      "to": "0x2cff890f0378a11913b6129b2e97417a2c302680",
+      "amount": "100000000000000000000000",
+      "at": 1795416611000,
+      "blockNumber": 26476148,
+      "usd": 99999.99999999999
+    },
+    {
+      "hash": "0xbcc6236d7f65d517e93f22e20f62c018ec5cce06c57bb5b4f98075a261b8a436",
+      "id": "0xbcc6236d7f65d517e93f22e20f62c018ec5cce06c57bb5b4f98075a261b8a436:384",
+      "chain": "ETH",
+      "token": "0x6b175474e89094c44da98b954eedeac495271d0f",
+      "symbol": "DAI",
+      "from": "0x6df636e6b70e210de1bbd12a8f45d1876a1a0f2f",
+      "to": "0xd1b55333277c78957caff50bed2d9a66b84c72db",
+      "amount": "100000000000000000000000",
+      "at": 1795416563000,
+      "blockNumber": 26476144,
+      "usd": 99999.99999999999
+    }
+  ]
+}

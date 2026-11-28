@@ -173,3 +173,44 @@ logs/
 The ChangeNOW/FixedFloat wallet watchlist supports USDC/USDT/DAI on Ethereum and USDT/TRX on TRON. One-hop tracing groups fresh deposit-address forwards by their original funding wallet. Native ETH is excluded from this exchange watcher. See [EXCHANGE-WATCH.md](EXCHANGE-WATCH.md) for the >=$50k x 3 / 15-minute rule, evidence requirements, provider costs and TronGrid setup.
 
 The original bot now includes persistent `/block`, `/unblock`, `/mute`, reply-to-alert controls, and Telegram delivery retries. A separate >$50k × 5 / 30-minute accumulation rule runs alongside the existing rule. See [TELEGRAM-CONTROLS.md](TELEGRAM-CONTROLS.md) for deployment variables, volume requirements, and exact behavior.
+
+### NEAR stablecoin patterns
+
+USDC, USDT and DAI on Ethereum now have two NEAR-only rules, separate from the
+existing WBTC outflow rule:
+
+- Rapid accumulation: one receiver gets 3 transactions from the watched NEAR hot
+  wallet, each worth at least $100,000, within 15 minutes. Multiple logs/assets
+  in the same transaction to that receiver count once; supported stablecoins
+  share the receiver's counter. Uses `ACCUM_MIN_USD`, `ACCUM_COUNT`, `ACCUM_WIN_MIN`.
+- Distribution: one original funder sends through 3 distinct deposit addresses
+  whose stablecoins are verified to sweep to the watched NEAR hot wallet. Each
+  qualifying sweep must be worth at least $10,000. The 15-minute window uses
+  original funding times, not sweep times. Uses `FANOUT_LEG_USD`,
+  `FANOUT_MIN_LEGS`, `FANOUT_WIN_MIN`. For multiple funding transactions to one
+  deposit address, the latest funding time is used and that address counts once.
+
+Updates occur at count milestones 3, 10, 20, 30, etc. or when the rolling-window
+value doubles since the last alert, resetting after an hour of qualifying-event
+inactivity. No first-transfer stablecoin alert is added. Rapid and fan-out remain
+separate. Known noisy receivers/sources and Telegram-blocked wallets are excluded.
+
+Only canonical token contracts and positive transfers count. Attribution requires
+complete bounded same-token history (at most 101 returned records per direction),
+one funder, sufficient funding, and funding strictly before the sweep block, within
+48 hours. Ambiguous/mixed-funder or truncated histories are not attributed. Failed
+history requests retain the cursor for retry. This deliberately may miss routes
+with dust contamination or complicated funding. No NEAR operation ID is inferred.
+
+The new `near-stable-state.json` persists windows, milestones, deduplication and
+queued alerts. The separate feed uses the existing confirmed Ethereum blocks,
+provider fallback, polling interval and freshness policy. It queries token logs
+only to/from the hot wallet, plus bounded Transfers API lookups for qualifying
+incoming sweeps. These requests add CU usage; no paid tracing API is used. Existing
+WBTC behavior is unchanged. Old transfers are not replayed into Telegram on deploy.
+
+`test/fixtures/near-dai.json` records public funding/sweep data for the reported
+DAI wallet. The replay assumes DAI=$1 (not a verified historical production quote)
+and produces one $250,000 fan-out at the third sweep on November 23, 2026,
+06:50:11 UTC, before live confirmation/polling delay. Refresh with
+`node scripts/capture-near-dai.js`.
