@@ -13,6 +13,8 @@ const state = new DurableState(path.join(process.env.TELEGRAM_DATA_DIR || '/data
 state.update(s => { s.queue = s.queue.filter(item => !item.alert.alertId?.startsWith('evm:dormant:')); });
 // The dedicated Chainflip poller now owns vault notifications.
 state.update(s => { s.queue = s.queue.filter(item => !item.alert.alertId?.startsWith('evm:cf:')); });
+// Tornado-to-Hyperunit correlation is retired, including pending deliveries.
+state.update(s => { s.queue = s.queue.filter(item => !item.alert.alertId?.startsWith('tcunit:')); });
 // Pool Deposit events now own direct-deposit notifications too.
 state.update(s => { s.queue = s.queue.filter(item => !item.alert.alertId?.startsWith('evm:tcdirect:')); });
 // Discard already-queued generic accumulation alerts for the Tornado pools.

@@ -84,3 +84,10 @@ test('failed stale-checkpoint recovery retains checkpoint for retry',async()=>{
  rpc:async(m,[n]=[])=>{if(m==='eth_blockNumber')return '0xa';if(n!=='0x1')throw Error('offline');return {number:n,hash:'changed',timestamp:'0xa'};},processBlock:()=>assert.fail('must not process')});
  await assert.rejects(scanner.poll(),/offline/);assert.equal(kv.get('c'),saved);
 });
+test('disabled Tornado correlation clears pending work and alerts without dropping normal Unit alerts',()=>{
+ const {UnitMonitor,unitSettings}=require('../src/monitors/hyperunitCore');
+ const store={data:{pending:[{alertId:'tcunit:old',tcUnitVerified:true},{alertId:'hyperunit:normal',unitHistoryVerified:true}],windows:{},unitTornadoPending:{old:{}}},update(fn){fn(this.data);}};
+ new UnitMonitor({store,rules:unitSettings({}),sendAlert:()=>{}});
+ assert.deepEqual(store.data.unitTornadoPending,{});
+ assert.deepEqual(store.data.pending.map(a=>a.alertId),['hyperunit:normal']);
+});

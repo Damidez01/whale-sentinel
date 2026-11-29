@@ -76,6 +76,10 @@ class UnitMonitor {
     store.update(s => {
       s.unitCandidates ||= {}; s.unitProfiles ||= {}; s.unitNotifications ||= {};
       s.unitTornadoPending ||= {}; s.unitTornadoSeen ||= {};
+      if (!tornadoMatch) {
+        s.unitTornadoPending = {};
+        s.pending = s.pending.filter(a => !a.alertId?.startsWith('tcunit:'));
+      }
       if (rules.freshOnly) {
         s.pending = s.pending.filter(a => a.unitHistoryVerified === true || a.tcUnitVerified === true);
         for (const [wallet, rows] of Object.entries(s.windows))

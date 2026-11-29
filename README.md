@@ -246,3 +246,8 @@ Tornado pool recovery queries logs in bounded ranges, wakes on live deposit logs
 and polls every minute as a fallback. EVM recovery also retries every 15 seconds.
 Receipt verification/recovery add provider requests; no internal tracing is added.
 The separate Tornado deployment watchlist/scoring has not been redesigned here.
+
+Tornado 100 ETH withdrawal → Hyperunit correlation is retired: its runtime
+verification requests are disabled regardless of legacy TC_HYPERUNIT_* settings.
+Pending correlation work and queued correlation alerts are cleared on startup.
+Normal Hyperunit deposit/history/accumulation monitoring remains enabled.
