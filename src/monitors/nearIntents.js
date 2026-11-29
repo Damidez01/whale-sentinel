@@ -27,7 +27,7 @@ function startNearIntentsMonitor() {
   const stablePoll=async()=>{
     if(stableBusy)return;stableBusy=true;
     try {stableEngine.flush(sendAlert);await stableFeed.poll();stableEngine.flush(sendAlert);
-      if(stableEngine.store.data.health.ETH?.ok)logger.info('[NEAR:Stable] Pattern scan succeeded',stableEngine.store.data.health.ETH);
+      if(stableEngine.store.data.health.ETH?.ok && Date.now()-stableEngine.store.data.health.ETH.checkedAt<300000)logger.info('[NEAR:Stable] Pattern scan succeeded',stableEngine.store.data.health.ETH);
     }catch(err){logger.warn('[NEAR:Stable] '+(err.isAxiosError?'Provider request failed':err.message)+'; saved progress retained');}
     finally{stableBusy=false;}
   };
@@ -37,7 +37,7 @@ function startNearIntentsMonitor() {
   const poll=async()=>{
     if(busy)return; busy=true;
     try { engine.flush(sendAlert); await feed.poll(); engine.flush(sendAlert);
-      if(engine.store.data.health.ETH?.ok) logger.info('[NEAR] WBTC outflow scan succeeded',engine.store.data.health.ETH);
+      if(engine.store.data.health.ETH?.ok && Date.now()-engine.store.data.health.ETH.checkedAt<300000) logger.info('[NEAR] WBTC outflow scan succeeded',engine.store.data.health.ETH);
     } catch(err) { logger.warn('[NEAR] '+(err.isAxiosError?'Provider request failed':err.message)+'; saved progress retained'); }
     finally { busy=false; }
   };

@@ -71,3 +71,16 @@ test('RPC recovery supports configured Base chain while retaining Ethereum defau
  assert.equal(await makeRpc(['https://example.invalid'],'0x2105')('eth_blockNumber',[]),'0x10');
  await assert.rejects(makeRpc(['https://example.invalid'])('eth_blockNumber',[]),/Wrong Ethereum chain/);
 });
+test('stale mismatched checkpoint recovers fresh blocks instead of permanently pausing',async()=>{
+ const kv=new Map([['c',{number:1,hash:'old-provider-hash'}]]),seen=[];
+ const opts={key:'c',getKey:k=>kv.get(k),setKey:(k,v)=>kv.set(k,v),runEvent:async(a,f)=>f(),now:()=>100000,maxAgeMs:20000,
+ rpc:async(m,[n]=[])=>{if(m==='eth_blockNumber')return '0xa';const i=Number(BigInt(n));return {number:n,hash:'h'+i,parentHash:'h'+(i-1),timestamp:'0x'+(i*10).toString(16),transactions:[]};},processBlock:async b=>seen.push(Number(BigInt(b.number)))};
+ await new RecentBlocks(opts).poll();assert.deepEqual(seen,[8,9,10]);assert.equal(kv.get('c').hash,'h10');
+ await new RecentBlocks(opts).poll();assert.equal(seen.length,3);
+});
+test('failed stale-checkpoint recovery retains checkpoint for retry',async()=>{
+ const saved={number:1,hash:'old'},kv=new Map([['c',saved]]);
+ const scanner=new RecentBlocks({key:'c',getKey:k=>kv.get(k),setKey:(k,v)=>kv.set(k,v),runEvent:async(a,f)=>f(),now:()=>100000,maxAgeMs:20000,
+ rpc:async(m,[n]=[])=>{if(m==='eth_blockNumber')return '0xa';if(n!=='0x1')throw Error('offline');return {number:n,hash:'changed',timestamp:'0xa'};},processBlock:()=>assert.fail('must not process')});
+ await assert.rejects(scanner.poll(),/offline/);assert.equal(kv.get('c'),saved);
+});

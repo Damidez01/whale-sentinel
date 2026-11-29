@@ -121,7 +121,7 @@ function startExchangeMonitor() {
           await feed.poll();
           engine.flush(sendAlert);
           const health = store.data.health[chain];
-          if (health?.ok) logger.info(`[Exchange:${chain}] Scan succeeded`, { block: health.block, through: health.through, lagBlocks: health.lagBlocks });
+          if (health?.ok && Date.now()-health.checkedAt<300000) logger.info(`[Exchange:${chain}] Scan succeeded`, { block: health.block, through: health.through, lagBlocks: health.lagBlocks });
         } catch (err) {
           // Do not expose request headers, keys, or provider URLs in logs/state.
           const reason = err.isAxiosError ? `HTTP ${err.response?.status || 'connection failure'}` : err.message;

@@ -2,7 +2,7 @@
 // and URLs can contain API keys and must never be copied directly into logs.
 function scanFailure(err) {
  const message=String(err?.message||'');
- const local=[ 'Saved block changed; recovery paused','Block ancestry mismatch','Block unavailable',
+ const local=[ 'Saved block changed; recovery paused','Provider head behind saved cursor','Block ancestry mismatch','Block unavailable',
  'ETH price unavailable','Transaction receipt unavailable or mismatched','Tornado logs unavailable','Tornado log mismatch' ];
  if(local.includes(message))return message;
  if(message.startsWith('Exchange Ethereum RPC unavailable; ')) {
