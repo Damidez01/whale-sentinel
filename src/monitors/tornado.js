@@ -113,7 +113,7 @@ function startTornadoMonitor() {
         await runEvent(Number(BigInt(block.timestamp))*1000,()=>handleDeposit(log,address,POOLS[address]));
       }
     }});
-  const recover=()=>recovery.poll().catch(()=>logger.warn('[TC] Scan deferred; saved block retained for retry'));
+  const recover=()=>recovery.poll().catch(err=>logger.warn('[TC] '+require('../utils/scanFailure').scanFailure(err)+'; saved block retained for retry', {cursor:getKey('tc:cursor')?.number}));
   setInterval(recover,60000);
   function connect() {
     const url     = currentUrl();

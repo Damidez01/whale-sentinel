@@ -671,7 +671,7 @@ function connectChain(primaryUrl, chain, deployWatchOnly = false, fallbackUrl = 
         await runEvent(Number(BigInt(block.timestamp))*1000,()=>handleTx(tx,chain,getHttpUrl(currentUrl()),deployWatchOnly,rpc));
       }
     }});
-  const recover=()=>recovery.poll().catch(()=>logger.warn(`[EVM:${chain}] Scan deferred; saved block retained for retry`));
+  const recover=()=>recovery.poll().catch(err=>logger.warn(`[EVM:${chain}] ${require('../utils/scanFailure').scanFailure(err)}; saved block retained for retry`, {cursor:getKey('evm:cursor:'+chain)?.number}));
   setInterval(recover,15000);
   function connect() {
     const url      = currentUrl();
