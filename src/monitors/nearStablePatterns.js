@@ -7,7 +7,7 @@ const address=x=>/^0x[0-9a-f]{40}$/.test(x||'')&&!/^0x0{40}$/.test(x);
 function nearStableSettings(env=process.env) {
   const number=(k,d)=>{const n=Number(env[k]||d);if(!Number.isFinite(n)||n<=0)throw Error('Invalid '+k);return n;};
   const rules={rapidMin:number('ACCUM_MIN_USD',100000),rapidCount:number('ACCUM_COUNT',3),rapidMinutes:number('ACCUM_WIN_MIN',15),
-    fanMin:number('FANOUT_LEG_USD',10000),fanCount:number('FANOUT_MIN_LEGS',3),fanMinutes:number('FANOUT_WIN_MIN',15)};
+    fanMin:number('NEAR_INTENTS_FANOUT_MIN_USD',20000),fanCount:number('FANOUT_MIN_LEGS',3),fanMinutes:number('FANOUT_WIN_MIN',15)};
   if(!Number.isSafeInteger(rules.rapidCount)||!Number.isSafeInteger(rules.fanCount))throw Error('Invalid NEAR pattern count');
   return rules;
 }
@@ -31,7 +31,7 @@ class NearStablePatterns {
   async enrich(events,rpc) {
     const result=[];
     for(const e of events) {
-      if(e.to===HOT&&e.from!==HOT&&e.usd>=this.rules.fanMin&&!this.isBlocked(e.from)&&!this.isBlocked(HOT)) {
+      if(e.to===HOT&&e.from!==HOT&&e.usd>this.rules.fanMin&&!this.isBlocked(e.from)&&!this.isBlocked(HOT)) {
         const key=e.id;let cached=this.store.data.nearRoutes?.[key];
         if(!cached) {
           try {cached={at:this.now(),route:await nearRoute(e,rpc)};}
@@ -65,10 +65,10 @@ class NearStablePatterns {
       for(const g of [...groups.values()].sort((a,b)=>a.at-b.at)) {
         if(s.seen[g.id])continue;s.seen[g.id]=g.eventAt;
         const rapid=g.kind==='rapid',min=rapid?this.rules.rapidMin:this.rules.fanMin;
-        if(g.usd<min)continue;
+        if(rapid ? g.usd<min : g.usd<=min)continue;
         const minutes=rapid?this.rules.rapidMinutes:this.rules.fanMinutes,initial=rapid?this.rules.rapidCount:this.rules.fanCount;
         const key=g.kind+':'+g.wallet,old=s.windows[key]||[],watermark=Math.max(g.at,...old.map(r=>r.at));
-        const rows=old.filter(r=>r.at>watermark-minutes*60000&&!this.isBlocked(r.destination));
+        const rows=old.filter(r=>r.at>watermark-minutes*60000&&(rapid?r.usd>=min:r.usd>min)&&!this.isBlocked(r.destination));
         if(g.at<=watermark-minutes*60000)continue;
         rows.push({...g,symbols:[...g.symbols],ids:undefined});s.windows[key]=rows;
         const count=rapid?new Set(rows.map(r=>r.hash)).size:new Set(rows.map(r=>r.destination)).size;
@@ -82,7 +82,7 @@ class NearStablePatterns {
           body:[`${rapid?'Receiving':'Source'} wallet: \`${g.wallet}\``,
             `Assets: ${[...new Set(rows.flatMap(r=>r.symbols))].join(', ')}`,
             `${count} ${rapid?'incoming transactions':'unique deposit addresses'} in ${minutes} minutes`,
-            `Each qualifying ${rapid?'receipt':'sweep'}: ≥ $${min.toLocaleString('en-US')}`,
+            `Each qualifying ${rapid?'receipt':'sweep'}: ${rapid?'≥':'>'} $${min.toLocaleString('en-US')}`,
             `Total: $${Math.round(total).toLocaleString('en-US')}`].join('\n')});
       }
       Object.assign(s.cursors,cursors);Object.assign(s.health,health);

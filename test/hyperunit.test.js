@@ -25,7 +25,7 @@ function fixture(t, options = {}) {
   const store = new ExchangeStore(path.join(dir, 'state.json')), sent = [];
   const rows = options.rows || [];
   store.update(s => { s.cursors.UNIT = { at: NOW - 5 * 60000 }; });
-  const args = { store, now: () => NOW, sendAlert: a => sent.push(a),
+  const args = { rules: {...unitSettings({}), single:49999}, store, now: () => NOW, sendAlert: a => sent.push(a),
     fills: async () => [],
     ledger: async (user, start, end) => rows.filter(r => r.delta.user === user && r.time >= start && r.time <= end),
     operations: async wallet => ({ operations: rows.filter(r => r.delta.destination === wallet).map(r => operation(r, r.delta.token === 'UETH' ? 1 : 0)) }),
@@ -79,7 +79,7 @@ test('Tornado pending survives removal by ordinary history filters and respects 
   await blocked.monitor.poll();
   assert.equal(blocked.monitor.lastScan.tornadoErrors,0); assert.equal(blocked.sent.length,0);
 });
-test('50k single threshold is inclusive; different wallets do not consolidate', async t => {
+test('explicit legacy threshold keeps different wallets separate', async t => {
   const f = fixture(t, { rows: [row(1,49999), row(2,50000,NOW-60000,1,B)] });
   await f.monitor.poll();
   assert.equal(f.sent.length,1); assert.equal(f.sent[0].wallet,B);
@@ -256,4 +256,12 @@ test('history rate limits stop further receiver lookups and do not qualify unkno
   } });
   await f.monitor.poll(); assert.equal(calls, 1); assert.equal(f.sent.length, 0);
   assert.equal(f.monitor.lastScan.historyErrors, 1); assert.equal(Object.keys(f.store.data.unitCandidates).length, 2);
+});
+
+test('Hyperunit defaults reject single deposits at or below 100k including old env override',async t=>{
+ assert.equal(unitSettings({HYPERUNIT_MIN_DEPOSIT_USD:'50000'}).single,100000);
+ for(const usd of [50000,99999,100000,100001]) {
+  const f=fixture(t,{rules:unitSettings({}),rows:[row(1,usd)]});
+  await f.monitor.poll();assert.equal(f.sent.length,usd>100000?1:0);
+ }
 });

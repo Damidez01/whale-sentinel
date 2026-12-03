@@ -23,7 +23,7 @@ test('same-transaction legs aggregate once per receiver; unrelated, stale, fake,
  e.commit([ev('4'),ev('5')]);assert.equal(e.store.data.pending.length,1);
 });
 test('fan-out requires three distinct verified deposit addresses; direct hot deposits do not count',t=>{
- const e=fixture(t);const deposit=(id,from)=>ev(id,{from,to:HOT,usd:10000,route:{originalSource:A,fundingAt:NOW-120000}});
+ const e=fixture(t);const deposit=(id,from)=>ev(id,{from,to:HOT,usd:20001,route:{originalSource:A,fundingAt:NOW-120000}});
  e.commit([deposit('1',B),deposit('2',B),ev('direct',{from:A,to:HOT})]);assert.equal(e.store.data.pending.length,0);
  e.commit([deposit('3','0x'+'3'.repeat(40)),deposit('4','0x'+'4'.repeat(40))]);assert.equal(e.store.data.pending.length,1);
  assert.match(e.store.data.pending[0].title,/Distribution/);assert.equal(e.store.data.pending[0].wallet,A);
@@ -82,4 +82,14 @@ test('rapid count milestones, one-hour reset and receiver separation',t=>{
  e.now=()=>NOW+3700000;
  e.commit([0,1,2].map(i=>ev('reset'+i,{at:NOW+3600000+i*1000})));
  assert.equal(e.store.data.pending.length,4);
+});
+
+test('NEAR distribution excludes 20k and below and ignores general ETH fanout minimum',t=>{
+ const {nearStableSettings}=require('../src/monitors/nearStablePatterns');
+ assert.equal(nearStableSettings({FANOUT_LEG_USD:'10000'}).fanMin,20000);
+ const e=fixture(t);
+ const deposits=usd=>[2,3,4].map(n=>ev(usd+':'+n,{usd,from:'0x'+String(n).repeat(40),to:HOT,route:{originalSource:A,fundingAt:NOW-120000}}));
+ e.commit(deposits(19999));e.commit(deposits(20000));assert.equal(e.store.data.pending.length,0);
+ e.commit(deposits(20001));assert.equal(e.store.data.pending.length,1);
+ assert.match(e.store.data.pending[0].body,/> \$20,000/);
 });

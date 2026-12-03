@@ -15,7 +15,7 @@ function unitSettings(env = process.env) {
     return value;
   };
   const rules = {
-    single: n('HYPERUNIT_MIN_DEPOSIT_USD', 50000),
+    single: Math.max(100000, n('HYPERUNIT_MIN_DEPOSIT_USD', 100000)),
     total: n('HYPERUNIT_ACCUM_MIN_USD', 100000),
     count: n('HYPERUNIT_ACCUM_COUNT', 3),
     minutes: n('HYPERUNIT_ACCUM_WIN_MIN', 15),
@@ -118,7 +118,7 @@ class UnitMonitor {
         const previous = s.unitNotifications[e.wallet];
         const cooling = previous && this.now() - previous.startedAt < this.rules.cooldownMs;
         if (cooling) previous.total += e.usd;
-        if (!accumulation && e.usd < this.rules.single) continue;
+        if (!accumulation && e.usd <= this.rules.single) continue;
         if (cooling && previous.total < previous.alertedTotal * 2) continue;
         const trackedTotal = cooling ? previous.total : total;
         s.unitNotifications[e.wallet] = { startedAt: cooling ? previous.startedAt : this.now(),

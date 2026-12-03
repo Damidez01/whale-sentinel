@@ -32,7 +32,7 @@ function startHyperunitMonitor() {
     } finally { busy = false; }
   };
   started = true; poll(); setInterval(poll, rules.pollMs);
-  logger.info(`[UNIT] BTC/ETH deposits to Hyperliquid; single $${rules.single}; accumulation ${rules.count}+ deposits totaling $${rules.total} in ${rules.minutes}min`);
+  logger.info(`[UNIT] BTC/ETH deposits to Hyperliquid; single > $${rules.single}; accumulation ${rules.count}+ deposits totaling $${rules.total} in ${rules.minutes}min`);
   return true;
 }
 module.exports = { startHyperunitMonitor };

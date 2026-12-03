@@ -185,8 +185,8 @@ existing WBTC outflow rule:
   share the receiver's counter. Uses `ACCUM_MIN_USD`, `ACCUM_COUNT`, `ACCUM_WIN_MIN`.
 - Distribution: one original funder sends through 3 distinct deposit addresses
   whose stablecoins are verified to sweep to the watched NEAR hot wallet. Each
-  qualifying sweep must be worth at least $10,000. The 15-minute window uses
-  original funding times, not sweep times. Uses `FANOUT_LEG_USD`,
+  qualifying sweep must be worth more than $20,000. The 15-minute window uses
+  original funding times, not sweep times. Uses `NEAR_INTENTS_FANOUT_MIN_USD`,
   `FANOUT_MIN_LEGS`, `FANOUT_WIN_MIN`. For multiple funding transactions to one
   deposit address, the latest funding time is used and that address counts once.
 
@@ -251,3 +251,7 @@ Tornado 100 ETH withdrawal → Hyperunit correlation is retired: its runtime
 verification requests are disabled regardless of legacy TC_HYPERUNIT_* settings.
 Pending correlation work and queued correlation alerts are cleared on startup.
 Normal Hyperunit deposit/history/accumulation monitoring remains enabled.
+
+Hyperunit single-deposit alerts require more than $100,000.
+`HYPERUNIT_MIN_DEPOSIT_USD` can raise this minimum; older lower settings are clamped to $100,000.
+The separate accumulation rule remains 3 deposits totaling at least $100,000 in 15 minutes.
