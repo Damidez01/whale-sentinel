@@ -652,6 +652,7 @@ function connectChain(primaryUrl, chain, deployWatchOnly = false, fallbackUrl = 
 
   const rpc = require('./exchangeMonitor').makeRpc([primaryUrl,fallbackUrl],{ETH:'0x1',BASE:'0x2105',ARB:'0xa4b1'}[chain]);
   const recovery = new (require('./recentBlocks').RecentBlocks)({rpc,getKey,setKey,runEvent,key:'evm:cursor:'+chain,
+    blockCache:chain==='ETH'?require('./sharedEthBlocks'):null,
     maxAgeMs:require('../utils/freshness').MAX_AGE_MS,
     processBlock:async block=>{
       if(chain==='ETH'){
@@ -671,8 +672,9 @@ function connectChain(primaryUrl, chain, deployWatchOnly = false, fallbackUrl = 
         await runEvent(Number(BigInt(block.timestamp))*1000,()=>handleTx(tx,chain,getHttpUrl(currentUrl()),deployWatchOnly,rpc));
       }
     }});
-  const recover=()=>recovery.poll().catch(err=>logger.warn(`[EVM:${chain}] ${require('../utils/scanFailure').scanFailure(err)}; saved block retained for retry`, {cursor:getKey('evm:cursor:'+chain)?.number}));
-  setInterval(recover,15000);
+  const recover=head=>recovery.poll(head).catch(err=>logger.warn(`[EVM:${chain}] ${require('../utils/scanFailure').scanFailure(err)}; saved block retained for retry`, {cursor:getKey('evm:cursor:'+chain)?.number}));
+  let lastHeadAt=0;
+  setInterval(()=>{if(Date.now()-lastHeadAt>=60000)void recover();},15000);
   function connect() {
     const url      = currentUrl();
     const label    = isAlchemy(url) ? 'Alchemy' : 'RPC';
@@ -700,8 +702,9 @@ function connectChain(primaryUrl, chain, deployWatchOnly = false, fallbackUrl = 
       lastMessageAt = Date.now();
       try {
         const msg = JSON.parse(raw);
-        if (!msg.params?.result?.hash) return;
-        void recover();
+        if (!msg.params?.result?.hash || !msg.params.result.number) return;
+        lastHeadAt=Date.now();
+        void recover(msg.params.result);
       } catch {}
     });
 

@@ -99,7 +99,7 @@ function startTornadoMonitor() {
   let recoveredLogs=[];
   const recovery=new (require('./recentBlocks').RecentBlocks)({rpc,getKey,setKey,runEvent,key:'tc:cursor',
     maxAgeMs:require('../utils/freshness').MAX_AGE_MS,
-    fullBlocks:false,
+    fullBlocks:false,blockCache:require('./sharedEthBlocks'),
     prepareRange:async(start,end)=>{
       if(start>end){recoveredLogs=[];return;}
       recoveredLogs=await rpc('eth_getLogs',[{fromBlock:'0x'+start.toString(16),toBlock:'0x'+end.toString(16),address:poolAddresses,topics:[DEPOSIT_TOPIC]}]);
@@ -113,7 +113,7 @@ function startTornadoMonitor() {
         await runEvent(Number(BigInt(block.timestamp))*1000,()=>handleDeposit(log,address,POOLS[address]));
       }
     }});
-  const recover=()=>recovery.poll().catch(err=>logger.warn('[TC] '+require('../utils/scanFailure').scanFailure(err)+'; saved block retained for retry', {cursor:getKey('tc:cursor')?.number}));
+  const recover=()=>recovery.poll(require('./sharedEthBlocks').head()).catch(err=>logger.warn('[TC] '+require('../utils/scanFailure').scanFailure(err)+'; saved block retained for retry', {cursor:getKey('tc:cursor')?.number}));
   setInterval(recover,60000);
   function connect() {
     const url     = currentUrl();

@@ -255,3 +255,11 @@ Normal Hyperunit deposit/history/accumulation monitoring remains enabled.
 Hyperunit single-deposit alerts require more than $100,000.
 `HYPERUNIT_MIN_DEPOSIT_USD` can raise this minimum; older lower settings are clamped to $100,000.
 The separate accumulation rule remains 3 deposits totaling at least $100,000 in 15 minutes.
+
+Recovery RPC efficiency: Ethereum uses WebSocket head numbers during live operation.
+The 15-second watchdog only polls the head after 60 seconds without a live head.
+Tornado reuses recently downloaded Ethereum blocks (up to 120 seconds) and a
+fresh shared head, falling back to RPC when unavailable. It retains its minute
+log scan and live deposit wakeups. Persisted checkpoints are verified on restart;
+subsequent blocks must link to the last successful checkpoint. Receipt validation,
+freshness limits, alert rules and Telegram formatting are unchanged.
