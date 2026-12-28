@@ -1,7 +1,6 @@
 require('dotenv').config();
 
 const { startTornadoMonitor }  = require('./monitors/tornado');
-const { startTornadoDeployMonitor } = require('./monitors/tornadoDeploy');
 const { startTHORChainMonitor } = require('./monitors/thorchain');
 const { startEVMMonitor }       = require('./monitors/evm');
 const { startChainflipMonitor } = require('./monitors/chainflip');
@@ -34,8 +33,7 @@ async function main() {
   // Tornado Cash (ETH mainnet only)
   if (process.env.ALCHEMY_ETH_WSS && !process.env.ALCHEMY_ETH_WSS.includes('YOUR_KEY')) {
     startTornadoMonitor();
-    startTornadoDeployMonitor();
-    modules.push('Tornado Cash (100 ETH + 10 ETH pools + deploy watcher)');
+    modules.push('Tornado Cash (100 ETH + 10 ETH pools)');
   } else {
     logger.warn('[Main] ETH WSS not set — Tornado Cash monitor disabled');
   }
@@ -56,7 +54,7 @@ async function main() {
   try { if(startNearIntentsMonitor()) modules.push('NEAR Intents — WBTC outflows + stablecoin patterns'); }
   catch { logger.error('[NEAR] Could not start; inspect configuration and near-intents-state.json'); }
   startEVMMonitor();
-  modules.push('EVM — ETH, Base, Arbitrum');
+  modules.push('EVM — ETH');
 
   // Chainflip vault monitor
   if (process.env.ETHERSCAN_API_KEY) {

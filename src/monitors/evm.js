@@ -7,7 +7,6 @@ const { extraAccumulation } = require('./accumulationExtra');
 const { isExchangeWallet } = require('./exchangeWatchlist');
 const { toUSD, fmtUSD } = require('../utils/prices');
 const logger = require('../utils/logger');
-const { checkDeployment, confirmTokenContract, checkHopTransfer } = require('./tornadoDeploy');
 
 // ── Thresholds ───────────────────────────────────────────────
 const STRUCT_COUNT      = Number(process.env.STRUCTURING_COUNT         || 5);
@@ -313,11 +312,9 @@ const TC_POOLS = new Set([
 // ── Chainflip vault ──────────────────────────────────────────
 const CHAINFLIP_VAULT = '0xf5e10380213880111522dd0efd3dbb45b9f62bcc';
 
-// ── Chain config — deployWatchOnly skips all rules except TC deploy ──────────
+// ── Chain config — Ethereum native-transfer rules ───────────────────────────
 const CHAIN_CONFIG = [
   { name: 'ETH',  wssKey: 'ALCHEMY_ETH_WSS',  deployWatchOnly: false },
-  { name: 'BASE', wssKey: 'ALCHEMY_BASE_WSS', deployWatchOnly: true  },
-  { name: 'ARB',  wssKey: 'ALCHEMY_ARB_WSS',  deployWatchOnly: true  },
 ];
 
 // ── Rule 1: Direct TC deposit ────────────────────────────────
@@ -547,13 +544,12 @@ async function handleTx(tx, chain, httpUrl, deployWatchOnly = false, receiptRpc)
     if (getKey(dedupKey)) return;
 
 
-    const watched = require('./tornadoDeploy').getWatchedWithdrawals().has(tx.from?.toLowerCase());
     let usdValue = 0, verifiedReceipt;
     if (!deployWatchOnly && BigInt(tx.value || '0x0') > 0n) {
       usdValue = await toUSD(BigInt(tx.value), 'ETH', 18);
       if (!(usdValue > 0)) throw Error('ETH price unavailable');
     }
-    if (watched || usdValue >= 10000) {
+    if (usdValue >= 10000) {
       const receipt = await fetchReceipt(tx.hash, httpUrl, receiptRpc);
       if (!receipt || receipt.transactionHash?.toLowerCase() !== tx.hash.toLowerCase() ||
           receipt.blockHash !== tx.blockHash || !['0x0','0x1'].includes(receipt.status)) throw Error('Transaction receipt unavailable or mismatched');
@@ -561,30 +557,6 @@ async function handleTx(tx, chain, httpUrl, deployWatchOnly = false, receiptRpc)
       if (receipt.status !== '0x1') { setKey(dedupKey, '1', 3600); return; }
     }
     setKey(dedupKey, '1', 3600);
-
-    // ── TC deploy check — runs on ETH, BASE, ARB ─────────────
-    // Only fetch receipt when tx.from is a watched TC withdrawal address
-    // (zero marginal CU cost in normal operation)
-    if (tx.to === null && httpUrl) {
-      const { getWatchedWithdrawals } = require('./tornadoDeploy');
-      const fromLower = tx.from?.toLowerCase();
-      if (fromLower && getWatchedWithdrawals().has(fromLower)) {
-        const receipt = verifiedReceipt || await fetchReceipt(tx.hash, httpUrl, receiptRpc);
-        if (receipt) await checkDeployment(tx, receipt, chain);
-      }
-    }
-
-    // ── Hop transfer tracking — ETH only ─────────────────────
-    // If a watched TC withdrawal address sends ETH to another wallet on ETH
-    // mainnet, that destination becomes a hop-1 watched address
-    if (chain === 'ETH' && tx.to) {
-      checkHopTransfer(tx);
-    }
-
-    // ── Token contract confirmation — ETH only ────────────────
-    if (chain === 'ETH' && tx.to) {
-      confirmTokenContract(tx.to.toLowerCase());
-    }
 
     // deployWatchOnly chains stop here
     if (deployWatchOnly) return;
@@ -621,7 +593,7 @@ function getHttpUrl(wssUrl) {
     .replace('/ws/v3/', '/v3/');
 }
 
-// Fetch only for qualifying transfers or watched Tornado deployment/hop activity.
+// Fetch receipts only for qualifying native transfers.
 async function fetchReceipt(hash, httpUrl, rpc) {
   if(rpc)return rpc('eth_getTransactionReceipt',[hash]);
   try {
@@ -661,9 +633,7 @@ function connectChain(primaryUrl, chain, deployWatchOnly = false, fallbackUrl = 
       }
       for(const tx of block.transactions){
         if(!tx?.from||!tx.hash||getKey(`tx:${chain}:${tx.hash}`))continue;
-        const watched=require('./tornadoDeploy').getWatchedWithdrawals().has(tx.from.toLowerCase());
-        if(chain==='ETH'&&tx.to)confirmTokenContract(tx.to.toLowerCase());
-        if(!watched){
+        {
           if(deployWatchOnly||BigInt(tx.value||'0x0')===0n)continue;
           const usd=await toUSD(BigInt(tx.value),'ETH',18);
           if(!(usd>0))throw Error('ETH price unavailable');

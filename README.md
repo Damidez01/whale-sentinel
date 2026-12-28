@@ -245,7 +245,10 @@ A detected block-hash/ancestry mismatch pauses that scanner for inspection.
 Tornado pool recovery queries logs in bounded ranges, wakes on live deposit logs,
 and polls every minute as a fallback. EVM recovery also retries every 15 seconds.
 Receipt verification/recovery add provider requests; no internal tracing is added.
-The separate Tornado deployment watchlist/scoring has not been redesigned here.
+Tornado withdrawal → contract deployment monitoring is retired. Its withdrawal
+watcher, EVM deployment/hop/token hooks, deployment-only Base/Arbitrum
+connections, and queued deployment alerts are disabled. Tornado pool deposit
+alerts remain active.
 
 Tornado 100 ETH withdrawal → Hyperunit correlation is retired: its runtime
 verification requests are disabled regardless of legacy TC_HYPERUNIT_* settings.
