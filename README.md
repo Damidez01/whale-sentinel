@@ -92,6 +92,17 @@ Wallet-resuming (dormancy) alerts are disabled. Pending alerts are discarded on 
 Chainflip vault alerts describe ETH inflows/outflows only. They do not infer the
 other swap asset or claim a completed BTC conversion from a vault transfer alone.
 
+Ethereum accumulation and fan-out alerts skip EOAs with recorded activity more
+than 365 days before the event. This includes delegated EOAs, additional
+thresholds, escalations, NEAR stablecoin patterns and Ethereum exchange alerts.
+The check uses the alert wallet and its earliest incoming or outgoing Alchemy
+transfer, including tokens and internal transfers. Contracts bypass the age
+limit. Unavailable history retries until the normal alert expiry.
+
+Native ETH transfers that emit the Beacon Deposit Contract's DepositEvent
+are excluded from accumulation and fan-out windows, including batch staking
+through intermediaries. Other transfers by the same wallets remain eligible.
+
 ### 1. Tornado Cash Monitor
 Direct Deposit event listener on Ethereum mainnet.
 

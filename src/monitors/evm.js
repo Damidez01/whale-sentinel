@@ -537,6 +537,15 @@ function checkFanOut(tx, usdValue, chain) {
 
 // ── Main tx handler ──────────────────────────────────────────
 
+const BEACON_DEPOSIT = '0x00000000219ab540356cbb839cbe05303d7705fa';
+const DEPOSIT_EVENT = '0x649bbc62d0e31342afea4e5cd82d4049e7e1ee912fc0889aa790803be39038c5';
+
+function isBeaconDeposit(chain, receipt) {
+  return chain === 'ETH' && receipt?.logs?.some(log =>
+    log.address?.toLowerCase() === BEACON_DEPOSIT &&
+    log.topics?.[0]?.toLowerCase() === DEPOSIT_EVENT);
+}
+
 async function handleTx(tx, chain, httpUrl, deployWatchOnly = false, receiptRpc) {
   try {
     // Global dedup
@@ -565,11 +574,13 @@ async function handleTx(tx, chain, httpUrl, deployWatchOnly = false, receiptRpc)
 
     if (!usdValue || usdValue < 10_000) return;
 
-    checkFanOut(tx, usdValue, chain);
+    // Batch staking calls can target a router instead of the Beacon contract.
+    const staking = isBeaconDeposit(chain, verifiedReceipt);
+    if (!staking) checkFanOut(tx, usdValue, chain);
 
     await Promise.all([
       checkDirectTCDeposit(tx, usdValue, chain),
-      checkAccumulationRules(tx, usdValue, chain),
+      !staking && checkAccumulationRules(tx, usdValue, chain),
       checkStructuring(tx, usdValue, chain),
       checkFlaggedWallet(tx, usdValue, chain),
     ]);

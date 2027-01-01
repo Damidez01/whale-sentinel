@@ -102,6 +102,7 @@ function buildMessage(alert) {
 
 const delivery = new Delivery(state, {
   render: buildMessage,
+  suppress: (alert, now) => require('./walletAge').suppressOldWallet(alert, now),
   send: (text, alert, plain) => bot.sendMessage(CHAT_ID, text.slice(0, 4000), {
     ...(!plain && !alert.plain ? { parse_mode: 'Markdown' } : {}),
     disable_web_page_preview: false,

@@ -34,8 +34,8 @@ class DurableState {
 }
 
 class Delivery {
-  constructor(state, { send, render, now = Date.now, rateMs = 8000, onError = () => {} }) {
-    Object.assign(this, { state, send, render, now, rateMs, onError });
+  constructor(state, { send, render, suppress, now = Date.now, rateMs = 8000, onError = () => {} }) {
+    Object.assign(this, { state, send, render, suppress, now, rateMs, onError });
     this.busy = false;
     this.nextSend = 0;
   }
@@ -61,7 +61,9 @@ class Delivery {
     if (!item) return;
     this.busy = true;
     try {
-      if (alertWallets(item.alert).some(a => this.state.isBlocked(a, this.now()))) {
+      if ((this.suppress && await this.suppress(item.alert, this.now())) ||
+          !freshAlert(item.alert, this.now(), item.at) ||
+          alertWallets(item.alert).some(a => this.state.isBlocked(a, this.now()))) {
         this.state.update(s => { s.queue = s.queue.filter(x => x.id !== item.id); });
         return;
       }

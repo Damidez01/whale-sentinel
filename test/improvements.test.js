@@ -201,6 +201,7 @@ test('Telegram integration delivers buttons and only the owner can use callbacks
       if (name === 'node-telegram-bot-api') return Bot;
       if (name === 'path') return path;
       if (name === './durable') return { DurableState, Delivery };
+      if (name === './walletAge') return require('../src/alerts/walletAge');
       if (name === './commands') return { commandHandler };
       if (name === '../utils/addresses') return require('../src/utils/addresses');
       return { warn() {}, error() {}, info() {} };

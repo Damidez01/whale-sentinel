@@ -91,3 +91,19 @@ test('disabled Tornado correlation clears pending work and alerts without droppi
  assert.deepEqual(store.data.unitTornadoPending,{});
  assert.deepEqual(store.data.pending.map(a=>a.alertId),['hyperunit:normal']);
 });
+
+test('Beacon batches do not count toward ETH accumulation or fan-out, lookalike logs still count',async()=>{
+ const topic='0x649bbc62d0e31342afea4e5cd82d4049e7e1ee912fc0889aa790803be39038c5';
+ const beacon='0x00000000219ab540356cbb839cbe05303d7705fa';
+ for(const fan of [false,true]){
+   const f=evm();
+   for(let i=0;i<6;i++){
+     const other='0x'+String(i+3).repeat(40);
+     const tx={from:A,to:fan?other:B,hash:'batch'+i,blockHash:'block',value:'0x1'};
+     const logs=[{address:i===3?B:beacon,topics:[i<4?topic:'0xdead']}];
+     await f.api.handle(tx,'ETH','url',false,async()=>({transactionHash:tx.hash,blockHash:'block',status:'0x1',logs}));
+     assert.equal(f.alerts.length,i===5?1:0);
+   }
+   assert.match(f.alerts[0].alertId,fan?/^evm:fanout:/:/^evm:accum:/);
+ }
+});
